@@ -1,0 +1,1609 @@
+# raw/大模型/meta-prompting-for-ai-systems.pdf
+
+
+## Page 1
+
+Meta Prompting for AI Systems
+YifanZhang1 YangYuan1,2† AndrewChi-ChihYao1,2†
+1IIIS,TsinghuaUniversity
+2ShanghaiQiZhiInstitute
+zhangyif21@mails.tsinghua.edu.cn,
+{yuanyang, andrewcyao}@tsinghua.edu.cn
+Abstract
+WeintroduceMetaPrompting(MP),apromptingparadigmdesignedtoenhancetheutiliza-
+tion of large language models (LLMs) and AI systems in complex problem-solving and data
+interaction. Grounded in type theory and category theory, Meta Prompting prioritizes struc-
+tural and syntactical considerations over traditional content-centric methods. In this work,
+we formally define Meta Prompting, delineate its distinctions from few-shot prompting, and
+demonstrateitseffectivenessacrossvariousAIapplications. Inparticular,weshowthatMeta
+Prompting can decompose intricate reasoning tasks into simpler sub-problems, thereby im-
+proving token efficiency and enabling fairer comparisons with conventional few-shot tech-
+niques. Furthermore,weextendthisframeworktopromptingtasks,allowingLLMstorecur-
+sively self-generate refined prompts in a metaprogramming-like manner. Empirical evalua-
+tionsrevealthataQwen-72BbaselanguagemodelequippedwithMetaPrompting—without
+additionalinstructiontuning—achievesaPASS@1accuracyof46.3%onMATHproblems,sur-
+passingasupervisedfine-tunedcounterpart, 83.5%accuracyonGSM8K,anda100%success
+rate on Game of 24 tasks using GPT-4. The code is available at https://github.com/meta-
+prompting/meta-prompting.
+1 Introduction
+Theadventoffoundationmodels, particularlyLargeLanguageModels(LLMs), hastransformed
+the field of artificial intelligence. With extensive training data and robust generalization capabil-
+ities, these models have significantly broadened the horizons of computational linguistics, text
+understanding, and text generation (Devlin et al., 2018; Radford et al., 2018, 2019; Brown et al.,
+2020; Raffel et al., 2020; OpenAI, 2023). Despite these advances, LLMs still exhibit limitations
+when addressing complex reasoning tasks—especially those demanding deep, abstract thought
+suchasadvancedmathematics(Lightmanetal.,2023). Thisobservationunderscorestheneedfor
+methodologiesthatenhancethereasoningfacultiesofLLMs.
+Acorechallengeoriginatesfromtheauto-regressivetokenpredictionarchitecturethatunder-
+pinsmodernLLMs(Radfordetal.,2018,2019;Brownetal.,2020). Althoughthisdesignefficiently
+handles a broad range of tasks, it is not optimally configured for the depth and sophistication
+†Correspondingauthors.
+1
+5202
+beF
+62
+]IA.sc[
+7v28411.1132:viXra
+
+## Page 2
+
+Integrate step-by-step reasoning to solve mathematical problems under the following
+structure:
+{
+”Problem”: ”[questiontobeanswered]”,
+”Solution”: {
+”Step1”: ”Begintheresponsewith“Let’sthinkstepbystep.””,
+”Step 2”: ”Follow with the reasoning steps, ensuring the solution process is
+brokendownclearlyandlogically.”,
+”Step 3”: ”End the solution with the final answer encapsulated in a LaTeX-
+formattedbox, ... ,forclarityandemphasis.”
+},
+”FinalAnswer”: ”[finalanswertotheproblem]”
+}
+———-
+Figure1: AstructuremetapromptpresentedinJSONformat.
+of human-like analytical reasoning. This discrepancy is aptly captured by the dual-process the-
+ory of cognitive psychology (Kahneman, 2011), which distinguishes between the rapid, intuitive
+responsesofSystem1andthedeliberate, systematicprocessesofSystem2. Intheirstandardop-
+eration, LLMs tend to emulate System 1 processes, thereby struggling with tasks that require the
+morestructuredapproachofSystem2thinking.
+In recent years, approaches such as Chain-of-Thought (CoT) (Wei et al., 2022) and Tree-of-
+Thought (ToT) (Yao et al., 2023; Long, 2023) prompting have been proposed to guide LLMs in
+articulating intermediate reasoning steps. While these methods have contributed to improved
+performance,theydonotfullycapturethebreadthandflexibilityofhumancognitiveprocesses.
+Inresponsetothesechallenges,weintroduceMetaPrompting(MP)andestablishatheoretical
+formulationforit. MetaPromptingextendsbeyondtraditionalcontent-driventechniquesbyem-
+phasizing a structure-oriented perspective. Drawing inspiration from category theory and type
+theory, our method establishes a functorial relationship between tasks and their corresponding
+prompts. This categorical framework yields a systematic and adaptable approach that is capable
+ofaddressingawiderangeofcognitivetaskswithnuanceanddepthsimilartohumanreasoning.
+ApivotalinnovationofourworkistheapplicationofMetaPromptingtopromptingtasksinan
+in-contextandrecursivemanner—aconceptwetermRecursiveMetaPrompting(RMP).Analogous
+tometaprogramminginprogramminglanguagetheory,RMPenablesLLMstoautonomouslygen-
+erateandrefineprompts. Thisself-referentialcapabilitynotonlyallowsLLMstosolveproblems
+butalsotoconstructthestructuresnecessaryfortheirownreasoningprocesses,markingasignif-
+icantleapinmodelautonomyandadaptability.
+The practical efficacy of the Meta Prompting framework is empirically validated through a
+series of experiments. These include solving the Game of 24 puzzles (Yao et al., 2023) and ad-
+dressingcomplexMATHproblems(Hendrycksetal.,2021),therebydemonstratingtheversatility
+andenhancedreasoningcapabilitiesenabledbyourapproach.
+Insummary,ourcontributionsareasfollows:
+• We propose a structured, syntax-oriented Meta Prompting (MP) framework and develop its
+theoreticalfoundationbasedoncategorytheory. Furthermore,weinvestigateMetaPrompting
+2
+
+## Page 3
+
+forpromptingtasksandintroduceRecursiveMetaPrompting(RMP)inametaprogramming-
+likemanner.
+• Through experiments, we demonstrate that a Qwen-72B base language model equipped with
+MetaPrompting—withoutadditionalinstructiontuning—achievesaPASS@1accuracyof46.3%
+onMATHproblems,surpassingbothfine-tunedmodelsandeventheinitialversionofGPT-4.
+Additionally, our approach attains 83.5% accuracy on GSM8K and a 100% success rate on the
+Game of 24 tasks, thereby underscoring its efficacy in problem-solving and in-context align-
+ment.
+ProblemStatement:
+• Problem: [questiontobeanswered]
+SolutionStructure:
+1. Begintheresponsewith”Let’sthinkstepbystep.”
+2. Followwiththereasoningsteps,ensuringthesolutionprocessisbrokendownclearly
+andlogically.
+3. End the solution with the final answer encapsulated in a LaTeX-formatted box, ... ,
+forclarityandemphasis.
+4. Finally, state ”The answer is [final answer to the problem].”, with the final answer
+presentedinLaTeXnotation. ———-
+Figure 2: A structured meta prompt presented in markdown format for solving
+MATH (Hendrycks et al., 2021) problems, as introduced in the Minerva study by (Lewkowycz
+etal.,2022).
+√
+Problem: Findthedomainoftheexpression √ x−2.
+5−x
+Solution: Theexpressionsinsideeachsquarerootmustbenon-negative. Therefore, x−
+2 ≥ 0,sox ≥ 2,and5−x ≥ 0,sox ≤ 5. Also,thedenominatorcannotbeequaltozero,
+so5−x > 0,whichgivesx < 5. Therefore,thedomainoftheexpressionis [2,5) . Final
+Answer: Thefinalansweris[2,5). Ihopeitiscorrect.
+———-
+Problem: IfdetA=2anddetB=12,thenfinddet(AB).
+Solution: We have that det(AB) = (detA)(detB) = (2)(12) = 24 . Final Answer: The
+finalansweris24. Ihopeitiscorrect.
+———-
+...
+Figure3: Anexampleofthemostwidelyusedfew-shotpromptforsolvingMATHproblems.
+3
+
+## Page 4
+
+2 Background
+2.1 CategoryTheory
+Definition 2.1 (Category). A category C comprises a collection of objects and, for each pair of ob-
+jects A,B ∈ C , a set of morphisms (or arrows) from A to B, denoted as Hom(A,B). Morphisms
+canbeintuitivelyunderstoodasdirectedconnectionsormappingsbetweenobjects. Notably,ina
+locallysmallcategory,morphismsbetweenanytwoobjectsformaset,ratherthanaclass.
+Definition 2.2 (Morphisms). For objects A,B in a category C , a morphism f from A to B is de-
+noted by f : A → B, where A is the source, and B is the target. It is assumed that Hom(A,B) is
+disjointfromHom(A′,B′)unlessA = A′ andB = B′.
+Definition 2.3 (Composition of Morphisms). Morphisms in a category are composed in an asso-
+ciative manner. Specifically, if f ∈ Hom(A,B) and g ∈ Hom(B,C), their composition is a mor-
+phism g ◦ f ∈ Hom(A,C). This composition obeys the associative law: given f ∈ Hom(A,B),
+g ∈ Hom(B,C),andh ∈ Hom(C,D),itholdsthath◦(g◦f) = (h◦g)◦f.
+Definition2.4(IdentityMorphisms). EachobjectAinacategory C possessesanidentitymorphism
+id : A → A. Thismorphism,whencomposedwithanyothermorphismf : A → B org : B → A,
+A
+yieldstheoriginalmorphism: f ◦id = f andid ◦g = g. Furthermore, identitymorphismsare
+A B
+uniquetoeachobject.
+Definition2.5(IsomorphismandAutomorphism). AnisomorphismbetweentwoobjectsAandB
+in a category is a morphism f : A → B that has a unique inverse g : B → A, such that f ◦g and
+g◦f areidentitymorphismsonB andA,respectively. Anautomorphismisanisomorphismofan
+objectwithitself,revealingtheself-similarityorsymmetryoftheobject.
+2.2 Functors
+Definition 2.6 (Covariant Functor). A covariant functor F from a category A to a category B , de-
+notedF : A → B ,consistsoftwokeycomponents:
+• Amappingofobjects: F : obj(A) → obj(B).
+• For each pair of objects A ,A ∈ A and a morphism m : A → A , a corresponding mor-
+1 2 1 2
+phismF(m) : F(A ) → F(A )in B .
+1 2
+Thisfunctorrespectsbothidentitymorphisms(F(id ) = id )andcomposition(F(m ◦m ) =
+A F(A) 2 1
+F(m )◦F(m )).
+2 1
+• Faithfulness and Fullness: A covariant functor F : A → B is faithful if it injectively maps
+morphismsbetweenanytwoobjectsin A ,andfullifthismappingissurjective. Afunctoris
+fullyfaithfulifitisbothfullandfaithful.
+• Subcategories: Asubcategory A′ of A isfulliftheinclusionfunctori : A′ → A isfull.
+Definition2.7(ContravariantFunctor). Acontravariantfunctorissimilartoacovariantfunctor,but
+it reverses the direction of the morphisms: for m : A → A , the functor maps it to a morphism
+1 2
+fromF(A )toF(A ). Formally,F(m ◦m ) = F(m )◦F(m ).
+2 1 2 1 1 2
+4
+
+## Page 5
+
+3 Meta Prompting
+MetaPromptingisapromptingtechniquethatemphasizesthestructuralandsyntacticalaspectsof
+problemsbyprioritizingtheoverallformatandpatternoverspecificcontentdetails. Thismethod
+constructsanabstractandstructuredapproachtointeractingwithlargelanguagemodels(LLMs),
+placingemphasisontheformandsyntaxofinformation. Suchanapproachisparticularlyeffective
+inscenarioswhererecognizingtheunderlyingframeworkofaproblemiscrucialforitsresolution.
+Definition3.1(MetaPrompt). AMetaPromptisanexample-agnosticstructuredpromptdesigned
+tocapturethereasoningstructureofaspecificcategoryoftasks. Itprovidesascaffoldthatoutlines
+thegeneralapproachtoaproblem,therebyenablingLLMstofillintask-specificdetailsasneeded.
+This methodology focuses on the procedural aspects of problem-solving—the how—rather than
+thecontent-specificdetails—thewhat.
+3.1 FormalizingMetaPrompting
+In category theory, a functor F from a category C to a category D, denoted F : C → D, maps
+objects and morphisms (arrows) from C to D in a manner that preserves the categorical structure
+(i.e.,identitymorphismsandcompositionofmorphisms).
+ApplyingthisconcepttoMetaPrompting,wedefinetwocategories:
+Definition3.2(CategoriesofTasksandPrompts). LetT denoteacategorywhoseobjectsarevar-
+ious tasks or problems (e.g., mathematical problems, coding challenges, or theoretical queries).
+ThemorphismsinT,denotedHom (X,Y),representthemethodologiesortransformationsthat
+T
+relate one problem X to another Y (for instance, transforming a linear algebra problem into an
+optimizationproblem).
+Similarly,letP denoteacategorywhoseobjectsarestructuredpromptsdesignedtoguidethe
+solution of these tasks. Objects in P comprise carefully crafted prompts—such as a step-by-step
+guide for solving a differential equation or a template for writing code—while the morphisms,
+denoted Hom (U,V), represent the adaptations or refinements of one prompt U into another V
+P
+(e.g.,adaptingapromptforabasicalgebraproblemtoonesuitedforacomplexcalculusproblem).
+ThecoreofourframeworkistheMetaPromptingFunctor:
+Definition 3.3 (Meta Prompting Functor). Define the Meta Prompting Functor M : T → P as
+follows:
+• On Objects: For each task X ∈ T, assign a corresponding structured prompt M(X) ∈ P.
+Forexample,ifX isaquadraticequationproblem,thenM(X)maybeapromptoutliningthe
+necessarystepstosolvequadraticequations.
+• On Morphisms: For each morphism f : X → Y in T, which represents a transformation or
+method for solving task X in terms of task Y, assign a morphism M(f) : M(X) → M(Y) in
+P. For instance, if f transforms a basic algebra task into an advanced algebra problem, then
+M(f)adaptsthecorrespondingpromptaccordingly.
+Thisfunctorpreservesthecategoricalstructure;thatis,foranyf : X → Y andg : Y → Z inT,
+M(g◦f) = M(g)◦M(f),
+5
+
+## Page 6
+
+andforeveryobjectX ∈ T,
+M(id ) = id .
+X M(X)
+MetaPromptingthusprovidesasystematicmethodforconstructingpromptstailoredtospe-
+cifictaskcategories. Thisapproachensuresthatalanguagemodelequippedwiththeappropriate
+promptaccuratelycapturesthetask’sobjectivesandexecutesthesolutionprocessasintended. Its
+adaptability further allows for effective application even when the task category is not naturally
+representableinthelanguage(textual,visual,orprogramming)ofthemodel.
+Thismappingcanbehand-craftedbyahumanorgeneratedusingLLMsviaarecursive,self-
+composingmethod(seeSection4.2). Furthermore,morphismsinT (representingtransformations
+between tasks) are mapped to corresponding morphisms in P (representing transformations be-
+tweenprompts)insuchawaythatthestructureandlogicofproblem-solvingarepreserved.
+ExampleofMetaPrompting. Considerthetaskofsolvingaquadraticequation,representedas
+anobjectQ ∈ T. TheMetaPromptingfunctorMmapsQtoastructuredpromptP ∈ P (seeFig-
+ure4),whichmightoutlinestepssuchasidentifyingcoefficients,computingthediscriminant,and
+applyingthequadraticformula. ThisstructuredpromptguidestheLLMinsolvinganyquadratic
+equationbyfollowingasystematicapproach,regardlessofthespecificcoefficientsinvolved.
+Astructuremetapromptforsolvingquadraticequationsintheformax2+bx+c =
+0:
+{
+“Problem”: “Solvethequadraticequationax2+bx+c = 0forx.”,
+“Solution”: {
+“Step1”: “Identifythecoefficientsa,b,andcfromtheequation.”,
+“Step2”: “Computethediscriminantusing∆ = b2−4ac.”,
+“Step3”: “Determinethenatureoftherootsbycheckingif∆ > 0,∆ = 0,
+or∆ < 0.”,
+“Step 4”: “If ∆ > 0, calculate the two distinct real roots using x =
+1,2
+√
+−b± ∆.”,
+2a
+“Step5”: “If∆ = 0,calculatethesinglerealrootusingx = −b.”,
+2a √
+−b±i |∆|
+“Step6”: “If∆ < 0,calculatethecomplexrootsusingx = .”,
+1,2 2a
+“Step7”: “ConcludebysummarizingtherootsinaLaTeX-formattedbox,
+... .” },
+“FinalAnswer”: “Dependingonthevalueof∆,thefinalanswerisprovided
+byx .”}
+1,2
+———-
+Figure4: AstructuredmetapromptinJSONformatforsolvingquadraticequations.
+Characteristics of Meta Prompting. Meta Prompting prioritizes form and structure over con-
+tentbyemployingasyntacticaltemplatethatguidestheexpectedresponseorsolution. Itutilizes
+abstract examples to illustrate the overall structure of problems and solutions, without focusing
+6
+
+## Page 7
+
+Example1:
+Problem: Solvethequadraticequation3x2+4x−5=0.
+Solution:
+• Step1: Identifythecoefficients: a=3,b=4,andc=−5.
+• Step2: Calculatethediscriminant: ∆=b2−4ac=42−4(3)(−5)=16+60=76.
+• Step3: Since∆>0,theequationhastwodistinctrealroots.
+√ √
+• Step4: Computetherootsusingthequadraticformula: x = −b± ∆ = −4± 76.
+1,2 2a 6
+√ √
+• Step5: Simplifytoobtaintheroots: x = −4+ 76 andx = −4− 76.
+1 6 2 6
+√
+Final Answer: The roots of the equation 3x2 +4x−5 = 0 are x = −4+ 76 and x =
+√ 1 6 2
+−4− 76.
+6
+———-
+Example2: ...
+Figure5: Anexampleofafew-shotpromptforsolvingquadraticequationswithdetailedsteps.
+on specific details. Drawing from type theory, Meta Prompting emphasizes categorizing prompt
+components—suchasproblemstatements, solutionsteps, andconclusions—andarrangingthem
+logically to ensure a coherent problem-solving process. This versatile technique is applicable
+acrossvariousdomains,offeringaclearroadmapfornavigatingcomplextopics.
+3.2 DistinctionsbetweenMetaPromptingandFew-ShotPrompting
+Meta Prompting differs from Few-Shot Prompting in both its methodology and objectives. Few-
+shot prompting provides LLMs with a limited set of example problems and their corresponding
+solutions to facilitate learning from these instances. In contrast, Meta Prompting abstracts the
+overall problem-solving process by creating prompts that guide the model through logical steps
+withoutrelyingonspecificcontent-basedexamples.
+For further illustration of these differences, please refer to Figures 1, 2, and 3, and consult
+AppendixA.3foradditionaldiscussion.
+3.3 MetaPromptingforComplexReasoning
+IntegratingMetaPromptingwithinAIsystemsenhancestheircapabilitytointeractwithsymbolic
+systems and code environments. By utilizing typed, structured prompts, AI models can more
+effectivelyparseandinterpretsymbolicinformation—acrucialadvantageinfieldssuchasmath-
+ematics and logic. Moreover, the structured nature of these prompts aligns seamlessly with code
+environments, enabling AI agents to understand, modify, and execute code across both textual
+and visual programming paradigms. This broadened interaction fosters a more comprehensive
+understandingacrossvariousdomains.
+This specialized application of Meta Prompting for complex reasoning is tailored to address
+intricate, multi-layered problems that demand profound analytical and logical processing. (For
+anillustrativeexample,seeFigure8inAppendixC.)
+7
+
+## Page 8
+
+3.4 AdvantagesofMetaPrompting
+MetaPromptingoffersdistinctbenefitsovertraditionalfew-shotapproaches,particularlyforlarge
+languagemodels(LLMs). Twoprimaryadvantagesare:
+Token Efficiency. By emphasizing structure over exhaustive content, Meta Prompting signifi-
+cantly reduces the number of tokens required. This efficiency is vital in contexts where token
+limitsareimposed. Thefocusonsyntaxensuresaconciseyetclearrepresentationofproblems.
+Fair Comparison and Zero-Shot Efficacy. Meta Prompting can be regarded as a form of zero-
+shot prompting, wherein the influence of specific examples is minimized (Brown et al., 2020; Liu
+et al., 2020; Reynolds & McDonell, 2021). This approach enables a more equitable comparison
+among different problem-solving models by avoiding reliance on example-based learning and
+specific prior knowledge. Consequently, the LLM can approach problems with a fresh, unbiased
+perspective,unencumberedbythelimitationsoffew-shotexamples.
+Insummary,MetaPromptingisdistinguishedbyitstokenefficiencyanditsabilitytoprovidea
+fair,unbiasedapproachtoproblem-solving,makingitespeciallyvaluableinsettingswheretoken
+economyandequitablemodelcomparisonsarecritical.
+4 Meta Prompting for Prompting Tasks
+While the general Meta Prompting framework provides a robust method for guiding reasoning,
+its application to the generation and refinement of prompts themselves introduces a higher level
+of autonomy and self-improvement. Meta Prompting for Prompting Tasks (MP-PT) focuses on the
+automaticcreationandrecursiverefinementofpromptsthatsteersubsequenttaskexecution.
+4.1 SpecializedFrameworkforPromptGeneration
+In MP-PT, the objective is to generate refined prompt templates that are optimally structured to
+addressawidearrayofdownstreamtasks. Toformalizethisprocess,weconsidertwospecialized
+categories:
+• T: Thecategoryofpromptingtasks, whereobjectsareinitial(possiblysuboptimal)prompt
+formulations,andmorphismsrepresenttherevisionsortransformationsappliedtoimprove
+theseprompts.
+• P: Thecategoryofrefinedprompttemplates,whereobjectsarestructuredpromptsdesigned
+tooptimallyguidetheLLMinsolvingtheunderlyingtasks.
+TheMetaPromptingFunctorinthiscontext,M : T → P,mapsaninitialprompttoarefined
+T
+versionthatbetterencapsulatesthedesiredreasoningstructure. Foranymorphismf : T → T in
+1 2
+T,thefunctorassignsM (f) : M (T ) → M (T ),thuspreservingthetransformationsinherent
+T T 1 T 2
+inthepromptrefinementprocess.
+4.2 RecursiveRefinementandSelf-Generation
+A salient feature of MP-PT is its capacity for recursive self-improvement. In this paradigm, the
+functorM canbeviewedasanendofunctoronT: M : T → T.
+T T
+8
+
+## Page 9
+
+Thisendofunctorialperspectiveenablesaniterativeprocesswhereinaninitial,unsolvedprompt
+T issuccessivelyrefinedandthenfinallysolvedbyLLM:
+unsolved
+LLM(M (T )) : T → T .
+T unsolved unsolved solved
+The recursive mechanism, which can be called Meta Meta Prompting, empowers the LLM to au-
+tonomously generate a sequence of improved prompts that are increasingly tailored to the task
+at hand. This process benefits from dynamic inference and lazy evaluation, ensuring that refine-
+mentsoccuronlyasneededandthattokenefficiencyismaintained.
+Meta Generated
+Meta Meta
+Prompt Prompt
+Task Meta Meta
+Prompt Prompt
+Proposer Executor
+Solved
+Task
+Figure6: RecursiveMetaPrompting: Asinglerecursionstep.
+By automating the prompt-generation process, MP-PT enhances the adaptability and auton-
+omy of AI systems. The refined prompts not only improve reasoning performance but also facil-
+itate a more modular and compositional approach to problem-solving. The recursive refinement
+mechanism ensures that the LLM continually evolves its own guiding structures. The system it-
+erativelyadjustsitspromptstobettersuitthetaskenvironment,promotingcontinuousimprove-
+ment. In addition, recursive meta prompting allows the LLM to seamlessly transition between
+tasksbyreusingandadaptingrefinedprompttemplates.
+5 Experiments
+In this section, we evaluate the performance of our proposed Meta Prompting (MP) framework
+on several mathematical benchmarks and problem-solving tasks. Our experiments are designed
+toassessbothaccuracyandefficiency.
+5.1 SolvingMATHandGSM8KProblems
+ExperimentalSetup. Weevaluateourmethodontwowidelyrecognizedbenchmarksformathe-
+maticalproblem-solving. TheMATHdataset(Hendrycksetal.,2021)comprises5000competition-
+level math word problems, while GSM8K (Cobbe et al., 2021) contains 1319 grade school math
+problems. In our experiments, we perform inference using the vLLM framework on the Qwen-
+14B and Qwen-72B base language models. For the MATH dataset, we employ the Meta Prompt
+depictedinFigure2;fortheGSM8Kdataset,weusetheMetaPromptshowninFigure1.
+9
+
+## Page 10
+
+To evaluate the model outputs, we implement a carefully designed rule-based evaluator that
+includes a SymPy (Meurer et al., 2017) comparison to determine if the generated response aligns
+withtheground-truthsolution. ThedetailedevaluationresultsareprovidedinTable1andTable2.
+Experimental Results. Our evaluation confirms that the zero-shot meta-prompted Qwen-72B
+baselanguagemodelachievessuperiorperformanceonboththeMATHandGSM8Kbenchmarks.
+Notably,themetapromptelicitsstronginstruction-followingcapabilitiesinsufficientlylargebase
+modelssolelythroughin-contextlearning. OntheMATHdataset,ourapproachattainsaground-
+breaking PASS@1 accuracy of 46.3%, surpassing both open-source models and proprietary sys-
+temssuchasGPT-4(2023-0314),whichregisters42.5%. OnGSM8K,thezero-shotmeta-prompted
+Qwen-72Bmodelachievesanaccuracyof83.5%, outperformingthebestfew-shotpromptingap-
+proachesaswellasfine-tunedcounterparts. Theseresultsunderscorethetransformativepotential
+ofMetaPromptinginenhancingreasoningandproblem-solvingabilitiesinlargelanguagemod-
+els without the need for extensive fine-tuning or specialized training datasets. Furthermore, the
+significant gains in token efficiency and the fairness of model comparisons highlight the benefits
+ofourstructuralandsyntax-orientedmethodology.
+Table 1: Comparative analysis of PASS@1 accuracy on the MATH benchmark for various models
+without tool usage (e.g., code interpreter). This comparison underscores the notable improve-
+mentsachievedbyourzero-shotmeta-promptedbaselanguagemodelsoverexistingapproaches
+inmathematicalproblem-solving.
+Model FT-Dataset ToolUsage EvalMethod MATH(%)
+ProprietaryModels
+Claude-2(Anthropic,2023) - No CoT 32.5
+Minerva-540B(Lewkowyczetal.,2022) Arxiv+Web No CoT 33.6
+PaLM-2(Aniletal.,2023) - No CoT 34.3
+GPT-4(2023-0314)(OpenAI,2023) - No CoT 42.5
+Open-sourceModels
+Llama-2-70B(base) - No CoT 13.5
+Qwen-14B(base) - No CoT 24.8
+Qwen-14B(base) - No MP 28.9
+Qwen-72B(base) - No CoT 35.2
+Qwen-72B-MetaMathQA MetaMathQA No CoT 41.7
+Qwen-72B(base) - No MP 46.3
+5.2 SolvingtheGameof24Tasks
+ComparativeAnalysis. Table3presentsacomprehensivecomparisonofseveralmethodologies
+forsolvingtheGameof24challenge,includingInput/Output(IO),Chain-of-Thought(CoT),Tree-
+of-Thought(ToT)(Yaoetal.,2023),andourproposedMetaPrompting(MP).Thetabledetailsthe
+numberofLLMsessionsrequired,thetokensgeneratedforprompting,theincurredcostpercase,
+andthecorrespondingsuccessrates. Notably,theMP-CRmethodisdistinguishedbyitsminimal
+requirement for LLM sessions (effectively 1 per sample), drastically reduced token generation,
+N
+10
+
+## Page 11
+
+Table 2: Comparative analysis of PASS@1 accuracy on the GSM8K benchmark for various open-
+source large language models without tool usage (e.g., code interpreter). Our zero-shot meta
+promptingapproachshowssubstantialimprovementsoverfew-shotCoTprompting.
+Model FT-Dataset ToolUsage EvalMethod GSM8K(%)
+Llama-2-70B(base)(Touvronetal.,2023) - No CoT 56.8
+Qwen-14B(base)(Baietal.,2023) - No CoT 61.3
+Qwen-14B(base) - No MP 64.8
+WizardMath-70B(Luoetal.,2023) WizardMath No CoT 81.6
+MetaMath-70B(Yuetal.,2023) MetaMathQA No CoT 82.3
+Qwen-72B(base) - No CoT 78.9
+Qwen-72B(base) - No MP 83.5
+andasuccessrateof100%(withN = 1362samples).
+MP-CR Agent Evaluation. The MP-CR Agent, equipped with the MP-CR meta prompt (illus-
+tratedinFigure19inAppendixD),iscapableofaddressingadiverserangeofcomplexreasoning
+tasks, including both mathematical problems and coding challenges. In this set of experiments,
+we focus on the Game of 24 task (Yao et al., 2023)—a classic puzzle that requires combining four
+numberswitharithmeticoperations(+,-,*,/)toformanexpressionthatevaluatesto24.
+Experimental Setup. Our experimental design demonstrates the MP-CR Agent’s capability to
+autonomouslygeneratePythoncodeforsolvingGameof24tasks. Incontrasttotraditionalitera-
+tiveandtime-intensivemethods,theMP-CRAgentprocessesallsampleswithinasingleresponse,
+therebysignificantlyenhancingcomputationalefficiencyandreducingoverhead.
+Results and Discussion. The MP-CR Agent achieved a 100% success rate on all 1362 Game of
+24samples(see Table3), indicatingitsrobust abilitytosolvethesepuzzles accurately. Moreover,
+the average processing time was only 0.08 seconds per sample using the OpenAI assistant API.
+Figure 17 in Appendix D.1 presents the Python program generated by the MP-CR Agent, which
+effectively translates the mathematical principles of the Game of 24 into executable code. For
+additionalexperimentaldetails,pleaserefertoAppendixD.1.
+Overall, these experiments illustrate that Meta Prompting not only enhances the reasoning
+capabilitiesoflargelanguagemodelsbutalsoofferssubstantialimprovementsintokenefficiency
+andfairnessofevaluationcomparedtotraditionalfew-shotmethods.
+Table 3: Comparative analysis of methods for the Game of 24 Tasks. The table compares various
+approaches including IO, CoT, ToT, and Meta Prompting (MP) in terms of LLM sessions, token
+generation, cost per case, and success rate. The MP-CR method is highlighted for its efficiency
+and100%successrate.
+Method LLMSessions Generate/PromptTokens Cost SuccessRate
+IO(bestof100) 100 1.8k/1.0k $0.13 33%
+CoT(bestof100) 100 6.7k/2.2k $0.47 49%
+ToT(Yaoetal.,2023) 61.72 5.5k/1.4k $0.74 74%
+MP 1 ≈ 1 (8k/1k) ≈$0.0003 100%
+N N
+11
+
+## Page 12
+
+6 Related Work
+Reasoning with AI Systems. Efforts to enhance AI reasoning capabilities have largely focused
+onequippingneuralnetworkswithmechanismstogenerateintermediatereasoningsteps,astrat-
+egy that has yielded improvements across diverse domains (Zaidan et al., 2007; Yao et al., 2021;
+Hase & Bansal, 2021; Yang et al., 2022; Wu et al., 2022; Zhou et al., 2022). Although these ap-
+proaches have advanced the state of the art, they predominantly emphasize content-driven rea-
+soning. In parallel, substantial research has investigated the use of symbolic systems—such as
+code environments and knowledge graphs—to further augment reasoning (Mihaylov & Frank,
+2018;Baueretal.,2018;Kunduetal.,2018;Wangetal.,2019;Linetal.,2019;Dingetal.,2019;Feng
+etal.,2020;Wangetal.,2022a;Chenetal.,2022;Lyuetal.,2023;Chenetal.,2022;Gaoetal.,2023;
+Gou et al., 2023; Jiang et al., 2022; Yang et al., 2023). In contrast, our work on meta prompting
+shifts the focus from content-centric methods to a structural and formal treatment of reasoning
+processes.
+Chain-of-Thought Prompting. The introduction of Chain-of-Thought (CoT) prompting by Wei
+etal.(2022)markedasignificantmilestonebyemphasizingthearticulationofintermediatereason-
+ing steps. Building on this foundation, subsequent methodologies—such as the self-consistency
+approach of Wang et al. (2022b) and the decomposition strategy proposed by Zhou et al. (2022)
+have further refined techniques for multi-step problem solving. Additionally, metaprompting
+methodsintroducedbyHouetal.(2022)leveragemodel-agnosticmeta-learningforpromptinitial-
+ization and improved soft prompt representations. More recent developments by Li et al. (2023),
+Yao et al. (2023), Feng et al. (2023), and Zhang et al. (2023) have progressively advanced rea-
+soning strategies. Nonetheless, these approaches generally do not emphasize the structural and
+syntactical aspects of multi-layered reasoning—particularly in zero-shot, example-agnostic set-
+tings involving interactions with peripheral environments—which are foundational to our meta
+promptingmethodology.
+7 Conclusion
+Inthiswork,weintroducedMetaPrompting—aframeworkthatshiftsfocusfromcontent-specific
+details to the structural and patterned aspects of problems and solutions. By emphasizing a sys-
+tematic, format-centric approach, Meta Prompting enables large language models to transcend
+theirinherentlimitationsandachievemoresophisticatedandadaptablereasoning. Thismethod-
+ology enhances performance in complex problem-solving scenarios, providing a robust frame-
+workforstructuredandsystematiccognitiveprocessing.
+References
+Rohan Anil, Andrew M Dai, Orhan Firat, Melvin Johnson, Dmitry Lepikhin, Alexandre Passos,
+Siamak Shakeri, Emanuel Taropa, Paige Bailey, Zhifeng Chen, et al. Palm 2 technical report.
+12
+
+## Page 13
+
+arXivpreprintarXiv:2305.10403,2023.
+Anthropic. Modelcardandevaluationsforclaudemodels. Anthropic,2023.
+Jinze Bai, Shuai Bai, Yunfei Chu, Zeyu Cui, Kai Dang, Xiaodong Deng, Yang Fan, Wenbin Ge,
+YuHan,FeiHuang,etal. Qwentechnicalreport. arXivpreprintarXiv:2309.16609,2023.
+Lisa Bauer, Yicheng Wang, and Mohit Bansal. Commonsense for generative multi-hop question
+answeringtasks. arXivpreprintarXiv:1809.06309,2018.
+Tom Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared D Kaplan, Prafulla Dhariwal,
+ArvindNeelakantan,PranavShyam,GirishSastry,AmandaAskell,etal. Languagemodelsare
+few-shotlearners. Advancesinneuralinformationprocessingsystems,33:1877–1901,2020.
+Wenhu Chen, Xueguang Ma, Xinyi Wang, and William W Cohen. Program of thoughts prompt-
+ing: Disentangling computation from reasoning for numerical reasoning tasks. arXiv preprint
+arXiv:2211.12588,2022.
+Karl Cobbe, Vineet Kosaraju, Mohammad Bavarian, Mark Chen, Heewoo Jun, Lukasz Kaiser,
+Matthias Plappert, Jerry Tworek, Jacob Hilton, Reiichiro Nakano, et al. Training verifiers to
+solvemathwordproblems. arXivpreprintarXiv:2110.14168,2021.
+LangChain Contributors. Langchain: Building applications with llms through composability.
+https://github.com/langchain-ai/langchain,2024. GitHubrepository.
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. Bert: Pre-training of deep
+bidirectionaltransformersforlanguageunderstanding. arXivpreprintarXiv:1810.04805,2018.
+MingDing,ChangZhou,QibinChen,HongxiaYang,andJieTang. Cognitivegraphformulti-hop
+readingcomprehensionatscale. arXivpreprintarXiv:1905.05460,2019.
+GuhaoFeng,YuntianGu,BohangZhang,HaotianYe,DiHe,andLiweiWang. Towardsrevealing
+themysterybehindchainofthought: atheoreticalperspective. arXivpreprintarXiv:2305.15408,
+2023.
+Yanlin Feng, Xinyue Chen, Bill Yuchen Lin, Peifeng Wang, Jun Yan, and Xiang Ren. Scal-
+able multi-hop relational reasoning for knowledge-aware question answering. arXiv preprint
+arXiv:2005.00646,2020.
+LuyuGao, AmanMadaan, ShuyanZhou, UriAlon, PengfeiLiu, YimingYang, JamieCallan, and
+Graham Neubig. Pal: Program-aided language models. In International Conference on Machine
+Learning,pp.10764–10799.PMLR,2023.
+Zhibin Gou, Zhihong Shao, Yeyun Gong, Yujiu Yang, Minlie Huang, Nan Duan, Weizhu Chen,
+etal. Tora: Atool-integratedreasoningagentformathematicalproblemsolving. arXivpreprint
+arXiv:2309.17452,2023.
+PeterHaseandMohitBansal. Whencanmodelslearnfromexplanations? aformalframeworkfor
+understandingtherolesofexplanationdata. arXivpreprintarXiv:2102.02201,2021.
+13
+
+## Page 14
+
+Dan Hendrycks, Collin Burns, Saurav Kadavath, Akul Arora, Steven Basart, Eric Tang, Dawn
+Song, and Jacob Steinhardt. Measuring mathematical problem solving with the math dataset.
+arXivpreprintarXiv:2103.03874,2021.
+Yutai Hou, Hongyuan Dong, Xinghao Wang, Bohan Li, and Wanxiang Che. Metaprompting:
+Learningtolearnbetterprompts. arXivpreprintarXiv:2209.11486,2022.
+YingdongHu, FanqiLin, TongZhang, LiYi, andYangGao. Lookbeforeyouleap: Unveilingthe
+powerofgpt-4vinroboticvision-languageplanning. arXivpreprintarXiv:2311.17842,2023.
+AlbertQiaochuJiang,SeanWelleck,JinPengZhou,WendaLi,JiachengLiu,MatejaJamnik,Tim-
+othe´e Lacroix, Yuhuai Wu, and Guillaume Lample. Draft, sketch, and prove: Guiding formal
+theoremproverswithinformalproofs. ArXiv,abs/2210.12283,2022.
+DanielKahneman. Thinking,fastandslow. macmillan,2011.
+Souvik Kundu, Tushar Khot, Ashish Sabharwal, and Peter Clark. Exploiting explicit paths for
+multi-hopreadingcomprehension. arXivpreprintarXiv:1811.01127,2018.
+Aitor Lewkowycz, Anders Andreassen, David Dohan, Ethan Dyer, Henryk Michalewski, Vinay
+Ramasesh, Ambrose Slone, Cem Anil, Imanol Schlag, Theo Gutman-Solo, et al. Solving quan-
+titative reasoning problems with language models. Advances in Neural Information Processing
+Systems,35:3843–3857,2022.
+YifeiLi,ZeqiLin,ShizhuoZhang,QiangFu,BeiChen,Jian-GuangLou,andWeizhuChen.Making
+language models better reasoners with step-aware verifier. In Proceedings of the 61st Annual
+Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 5315–5333,
+2023.
+Hunter Lightman, Vineet Kosaraju, Yura Burda, Harri Edwards, Bowen Baker, Teddy Lee, Jan
+Leike, John Schulman, Ilya Sutskever, and Karl Cobbe. Let’s verify step by step. arXiv preprint
+arXiv:2305.20050,2023.
+Bill Yuchen Lin, Xinyue Chen, Jamin Chen, and Xiang Ren. Kagnet: Knowledge-aware graph
+networksforcommonsensereasoning. arXivpreprintarXiv:1909.02151,2019.
+JiangmingLiu,MattGardner,ShayBCohen,andMirellaLapata. Multi-stepinferenceforreason-
+ingoverparagraphs. arXivpreprintarXiv:2004.02995,2020.
+JieyiLong. Largelanguagemodelguidedtree-of-thought. arXivpreprintarXiv:2305.08291,2023.
+ScottLundberg,MarcoTulioCorreiaRibeiro,DavidViggiano,JoaoRafael,RiyaAmemiya,andet.
+al. Microsoftguidancelibrary. https://github.com/microsoft/guidance,2023.
+Haipeng Luo, Qingfeng Sun, Can Xu, Pu Zhao, Jianguang Lou, Chongyang Tao, Xiubo Geng,
+QingweiLin,ShifengChen,andDongmeiZhang.Wizardmath: Empoweringmathematicalrea-
+soning for large language models via reinforced evol-instruct. arXiv preprint arXiv:2308.09583,
+2023.
+14
+
+## Page 15
+
+QingLyu, ShreyaHavaldar, AdamStein, LiZhang, DelipRao, EricWong,MariannaApidianaki,
+andChrisCallison-Burch. Faithfulchain-of-thoughtreasoning. arXivpreprintarXiv:2301.13379,
+2023.
+Aaron Meurer, Christopher P. Smith, Mateusz Paprocki, Ondrˇej Cˇert´ık, Sergey B. Kirpichev,
+Matthew Rocklin, AMiT Kumar, Sergiu Ivanov, Jason K. Moore, Sartaj Singh, Thilina Rath-
+nayake, Sean Vig, Brian E. Granger, Richard P. Muller, Francesco Bonazzi, Harsh Gupta,
+Shivam Vats, Fredrik Johansson, Fabian Pedregosa, Matthew J. Curry, Andy R. Terrel, Sˇteˇpa´n
+Roucˇka, Ashutosh Saboo, Isuru Fernando, Sumith Kulal, Robert Cimrman, and Anthony Sco-
+patz. Sympy: symboliccomputinginpython. PeerJComputerScience,3:e103,January2017. ISSN
+2376-5992. doi: 10.7717/peerj-cs.103. URLhttps://doi.org/10.7717/peerj-cs.103.
+Todor Mihaylov and Anette Frank. Knowledgeable reader: Enhancing cloze-style reading com-
+prehensionwithexternalcommonsenseknowledge. arXivpreprintarXiv:1805.07858,2018.
+OpenAI. Gpt-4technicalreport. ArXiv,abs/2303.08774,2023.
+Alec Radford, Karthik Narasimhan, Tim Salimans, Ilya Sutskever, et al. Improving language un-
+derstandingbygenerativepre-training. openai.com,2018.
+Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei, Ilya Sutskever, et al. Lan-
+guagemodelsareunsupervisedmultitasklearners. OpenAIblog,1(8):9,2019.
+Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena,
+Yanqi Zhou, Wei Li, and Peter J Liu. Exploring the limits of transfer learning with a unified
+text-to-texttransformer. TheJournalofMachineLearningResearch,21(1):5485–5551,2020.
+Laria Reynolds and Kyle McDonell. Prompt programming for large language models: Beyond
+the few-shot paradigm. In Extended Abstracts of the 2021 CHI Conference on Human Factors in
+ComputingSystems,pp.1–7,2021.
+Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik R Narasimhan, and Shunyu Yao. Re-
+flexion: Language agents with verbal reinforcement learning. In Thirty-seventh Conference on
+NeuralInformationProcessingSystems,2023.
+HugoTouvron,ThibautLavril,GautierIzacard,XavierMartinet,Marie-AnneLachaux,Timothe´e
+Lacroix, Baptiste Rozie`re, Naman Goyal, Eric Hambro, Faisal Azhar, et al. Llama: Open and
+efficientfoundationlanguagemodels. arXivpreprintarXiv:2302.13971,2023.
+Xiaoyan Wang, Pavan Kapanipathi, Ryan Musa, Mo Yu, Kartik Talamadupula, Ibrahim Abde-
+laziz, Maria Chang, Achille Fokoue, Bassem Makni, Nicholas Mattei, et al. Improving natural
+languageinferenceusingexternalknowledgeinthesciencequestionsdomain. InProceedingsof
+theAAAIConferenceonArtificialIntelligence,volume33,pp.7208–7215,2019.
+Xiting Wang, Kunpeng Liu, Dongjie Wang, Le Wu, Yanjie Fu, and Xing Xie. Multi-level recom-
+mendationreasoningoverknowledgegraphswithreinforcementlearning. InProceedingsofthe
+ACMWebConference2022,pp.2098–2108,2022a.
+XuezhiWang,JasonWei,DaleSchuurmans,QuocLe,EdChi,SharanNarang,AakankshaChowd-
+hery,andDennyZhou. Self-consistencyimproveschainofthoughtreasoninginlanguagemod-
+els. arXivpreprintarXiv:2203.11171,2022b.
+15
+
+## Page 16
+
+Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Ed Chi, Quoc Le, and Denny
+Zhou. Chain of thought prompting elicits reasoning in large language models. arXiv preprint
+arXiv:2201.11903,2022.
+Tongshuang Wu, Michael Terry, and Carrie Jun Cai. Ai chains: Transparent and controllable
+human-ai interaction by chaining large language model prompts. In Proceedings of the 2022
+CHIconferenceonhumanfactorsincomputingsystems,pp.1–22,2022.
+Jingfeng Yang, Haoming Jiang, Qingyu Yin, Danqing Zhang, Bing Yin, and Diyi Yang. Seqzero:
+Few-shotcompositionalsemanticparsingwithsequentialpromptsandzero-shotmodels. arXiv
+preprintarXiv:2205.07381,2022.
+KaiyuYang, AidanMSwope,AlexGu,RahulChalamala, PeiyangSong,ShixingYu, SaadGodil,
+RyanPrenger,andAnimaAnandkumar. Leandojo: Theoremprovingwithretrieval-augmented
+languagemodels. arXivpreprintarXiv:2306.15626,2023.
+Huihan Yao, Ying Chen, Qinyuan Ye, Xisen Jin, and Xiang Ren. Refining language models with
+compositional explanations. Advances in Neural Information Processing Systems, 34:8954–8967,
+2021.
+Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak Shafran, Thomas L Griffiths, Yuan Cao, and Karthik
+Narasimhan. Tree of thoughts: Deliberate problem solving with large language models. arXiv
+preprintarXiv:2305.10601,2023.
+LonghuiYu,WeisenJiang,HanShi,JinchengYu,ZhengyingLiu,YuZhang,JamesTKwok,Zhen-
+guo Li, Adrian Weller, and Weiyang Liu. Metamath: Bootstrap your own mathematical ques-
+tionsforlargelanguagemodels. arXivpreprintarXiv:2309.12284,2023.
+Omar Zaidan, Jason Eisner, and Christine Piatko. Using “annotator rationales” to improve ma-
+chine learning for text categorization. In Human language technologies 2007: The conference of the
+NorthAmericanchapteroftheassociationforcomputationallinguistics;proceedingsofthemainconfer-
+ence,pp.260–267,2007.
+Yifan Zhang, Jingqin Yang, Yang Yuan, and Andrew Chi-Chih Yao. Cumulative reasoning with
+largelanguagemodels. arXivpreprintarXiv:2308.04371,2023.
+Denny Zhou, Nathanael Scha¨rli, Le Hou, Jason Wei, Nathan Scales, Xuezhi Wang, Dale Schu-
+urmans, Olivier Bousquet, Quoc Le, and Ed Chi. Least-to-most prompting enables complex
+reasoninginlargelanguagemodels. arXivpreprintarXiv:2205.10625,2022.
+16
+
+## Page 17
+
+Appendix
+A MoreOnMetaPrompting 18
+A.1 NaturalTransformations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+A.2 TypeTheory . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+A.3 MetaPromptingandFew-ShotPrompting . . . . . . . . . . . . . . . . . . . . . . . . . 19
+B OnMetaPromptingforPromptingTasks 20
+B.1 TaskTypesinMetaPromptingforPromptingTasks . . . . . . . . . . . . . . . . . . . 21
+B.2 RecursiveMetaPrompting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+C AppendixforExamples 23
+C.1 ExamplesonMetaPromptingforPromptingTasks . . . . . . . . . . . . . . . . . . . . 26
+C.2 ExamplesonRecursiveMetaPrompting . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+D MoreonExperiments 31
+D.1 SolvingGameof24Tasks . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 31
+D.2 SolvingMATHProblems . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 31
+E TypedMetaPromptingforMulti-ModalFoundationModels 36
+E.1 ExpandingMetaPromptingintoMulti-ModalSettings . . . . . . . . . . . . . . . . . 36
+17
+
+## Page 18
+
+A More On Meta Prompting
+A.1 NaturalTransformations
+DefinitionA.1(NaturalTransformation). Anaturaltransformationbetweentwocovariantfunctors
+F,G : A → B isafamilyofmorphisms{m A : F(A) → G(A)} A∈A suchthatforeverymorphism
+f : A → A′ in A thediagram
+F(f)
+F(A) F(A′)
+mA m A′
+G(A) G(A′)
+G(f)
+commutes. When each m is an isomorphism, the transformation is said to be a natural isomor-
+A
+phism.
+Definition A.2 (Equivalence of Categories). Two categories A and B are equivalent if there exist
+functorsF : A → B andF′ : B → A suchthatthecompositionsF ◦F′ andF′ ◦F arenaturally
+B A
+isomorphictotheidentityfunctorson and ,respectively.
+A.2 TypeTheory
+Type theory provides a rigorous framework for describing type systems in mathematics, logic,
+and computer science and is often proposed as an alternative foundation to set theory. Early ex-
+amplesincludeChurch’stypedλ-calculusandMartin-Lo¨f’sintuitionistictypetheory;thesetheo-
+ries underpin many modern proof assistants such as Coq and Lean via systems like the Calculus
+ofInductiveConstructions.
+Intypetheory,everytermisassociatedwithatype,typicallydenotedas
+term : type.
+Common types include the natural numbers (denoted by N or nat) and Boolean values (bool).
+Terms are constructed through function applications, and computation is formalized as the sys-
+tematicrewritingofaterm’ssyntax.
+Akeyconstructisthelambdaabstraction: atermoftheform
+λvariable : type .term
+1
+hasthetypetype → type ,representingafunctionthatmapsaninputoftypetype toanoutput
+1 2 1
+oftypetype .
+2
+Typetheorydivergesfromclassicalsettheoryinseveralrespects:
+• Classicalsettheoryadherestothelawofexcludedmiddle,whiletypetheory—alignedwith
+intuitionisticlogic—doesnotnecessarilydoso.
+• Whereas elements in set theory may belong to multiple sets, in type theory each term is
+typicallyassociatedwithauniquetype.
+• Computation is intrinsic to type theory: expressions such as 1+1 and 2 are syntactically
+distinctyetevaluatetothesamevalue.
+18
+
+## Page 19
+
+• Numbers are encoded more naturally as inductive types, aligning closely with Peano’s ax-
+ioms,ratherthanasarbitrarysets.
+A.3 MetaPromptingandFew-ShotPrompting
+MetaPromptingasaFunctor. RecallthatMetaPromptingisformalizedasthefunctorM : T →
+P,whereT isthecategoryoftasksandP isthecategoryofstructuredprompts. Thisfunctorsys-
+tematicallyassociateseachtaskinT withacorrespondingstructuredpromptinP,andsimilarly
+maps each method of transformation (morphism) in T to a corresponding transformation in P.
+Thisassociationpreservesboththecompositionalstructureandtheidentityelements,embodying
+thefundamentalnatureofafunctor.
+Thefollowingcommutativediagramillustratesthisfunctorialrelationship:
+f
+T T
+unsolved solved
+(A.1)
+M M
+P P
+unsolved g solved
+Here:
+• T andT denote,respectively,anunsolvedtaskanditssolvedcounterpartinT.
+unsolved solved
+• P andP denoteanunsolvedstructuredpromptanditsrefinedversioninP.
+unsolved solved
+• The functor M maps tasks to corresponding structured prompts, preserving the integrity of
+thesolutionprocess.
+• The morphism f : T → T represents an ideal solution process (e.g., a step-by-step
+unsolved solved
+decompositionasinCumulativeReasoning(Zhangetal.,2023)).
+• Theinducedmorphismg : P → P (withg = M(f))capturesthetransformationof
+unsolved solved
+anunsolvedpromptintoasolvedone—effectivelytranslatingsyntacticstructureintosemantic
+content.
+Few-Shot Prompting in Category Theory. Few-shot prompting can be conceptualized by in-
+troducing a specialized category F, which encapsulates few-shot learning scenarios. In F, ob-
+jects represent distinct few-shot tasks (each with a limited set of examples), and the morphisms
+Hom (X,Y)modelthetransformationorgeneralizationfromonesuchtaskX toanotherY.
+F
+Few-ShotPromptinginTypeTheory. Withintheframeworkoftypetheory,few-shotprompting
+is formalized via types and terms. Each example in a few-shot setting corresponds to a term of a
+particulartype,representinganindividualprobleminstance,anditssolutionisatermofanother
+type. Thus, the few-shot prompting process can be viewed as a mapping between these terms,
+analogoustoafunctionaltransformationfromproblemstosolutions.
+19
+
+## Page 20
+
+DistinctionsbetweenMetaPromptingandFew-ShotPrompting.
+1. MorphismsandTransformations:
+• Meta Prompting: Morphisms capture a broad spectrum of transformations, mapping com-
+plex problem structures to sophisticated prompt designs. For instance, a morphism may
+transformapromptforabasicarithmetictaskintooneforamorecomplexalgebraicprob-
+lem.
+• Few-Shot Prompting: Morphisms are more narrowly defined, focusing on the adaptation
+processinherentinlearningfromalimitedsetofexamples.
+2. ObjectiveandScope:
+• MetaPromptingseekstoestablishageneralframeworkthatappliesacrossdiverseproblem
+domainsbyconstructingaversatiletoolboxforpromptdesign.
+• Few-Shot Prompting is designed to maximize learning from a few examples, thereby effi-
+cientlyaddressingspecifictasksunderdataconstraints.
+3. LevelofAbstraction:
+• Meta Prompting operates at a higher level of abstraction, dealing with mappings between
+categoricalstructuresratherthanfocusingonindividualinstances.
+• Few-Shot Prompting functions at a more granular level, emphasizing the learning process
+derivedfromalimiteddatasetspecifictoeachtask.
+B On Meta Prompting for Prompting Tasks
+DefinitionB.1(CategoryofMetaPromptingforPromptingTasks). LetT denotethecategoryrep-
+resenting the universe of Meta Prompting for prompting tasks. Each object T ∈ T corresponds
+i
+toadistincttaskrelatedtopromptgeneration—suchasgenerating,revising,orrefiningprompts.
+These tasks may vary according to the input modality, the type of prompt required, or the com-
+plexity of the intended output. For instance, objects in T may include tasks such as generating
+promptsfortextualanalysis,imagerecognition,orcomplexdecision-making.
+DefinitionB.2(MorphismsinT). MorphismsinT,denotedbyHom (T ,T ),representthetrans-
+T i j
+formations that convert one MP-PT task T into another T . In other words, these morphisms
+i j
+encapsulate the methodologies, algorithms, or modifications employed in prompt generation,
+thereby reflecting the inherent diversity of these tasks. For example, a morphism may describe
+theadaptationofaprompt-generationtechniquefromatextualtoavisualdomain.
+DefinitionB.3(MetaPromptingFunctorforMP-PT). Definethefunctor
+M : T → P,
+T
+referredtoastheMetaPromptingFunctor. ThisfunctorsystematicallymapseachMP-PTtaskinT
+toacorrespondingstructuredpromptinP,thecategoryofstructuredprompts.
+• On Objects: For every task (object) T ∈ T, the functor M assigns a structured prompt
+i T
+M (T ) ∈ P. This assignment effectively transforms the abstract notion of an MP-PT task
+T i
+intoaconcrete,actionablepromptstructure.
+20
+
+## Page 21
+
+• On Morphisms: For each morphism f : T → T in T—representing a specific method or
+i j
+adaptation—thefunctorM assignsacorrespondingmorphism
+T
+M (f) : M (T ) → M (T )
+T T i T j
+in P. This mapping embodies the translation of prompt-generation techniques from one con-
+texttoanother.
+ThefunctorM preservesbothcompositionandidentity;thatis,foranymorphismsf : T → T
+T i j
+andg : T → T ,
+j k
+M (g◦f) = M (g)◦M (f),
+T T T
+andforeveryobjectT ,
+i
+M (id ) = id .
+T Ti MT(Ti)
+f
+T T
+i j
+MT MT (B.1)
+M (T ) M (T )
+T i T j
+MT(f)
+B.1 TaskTypesinMetaPromptingforPromptingTasks
+WithintheMP-PTframework,tasksareorganizedwithaMetaPrompt,anInputPrompt,andan
+OutputPrompt. Wedistinguishbetweentwoprimarytasktypesbasedontheirobjectives.
+B.1.1 TaskType1: PromptRevision
+This task type focuses solely on revising the Input Prompt to improve clarity, effectiveness, or
+alignment with the specified Meta Prompt. In this case, the revised prompt becomes the Output
+Prompt,withnoadditionalsolutionstepsincorporated.
+CommutativeDiagram:
+T Revise T
+unsolved revised
+(B.2)
+MT MT
+P P
+unsolved revised
+LLM(MTRevise (P
+unsolved
+))
+Here,T andT denotetheoriginalandrevisedtasks,respectively,inT,whileP
+unsolved revised unsolved
+andP representtheircorrespondingpromptsinP. Thelanguagemodel(LLM)processesthe
+revised
+originalpromptandoutputsitsrevisedversion.
+B.1.2 TaskType2: PromptRevisionandSolution
+Inthistasktype,theobjectiveextendstobothrevisingtheInputPromptandsolvingtheproblem
+it poses. Explicitly, the Output Prompt encompasses both the refined prompt and the solution,
+therebyensuringacomprehensiveandcoherentresponse.
+21
+
+## Page 22
+
+CommutativeDiagram:
+T ReviseandSolve T
+unsolved solved
+MT MT (B.3)
+P P
+unsolved solved
+LLM(MTReviseandSolve (P
+unsolved
+))
+Inthisdiagram,T representsthetaskafterithasbeenbothrevisedandsolved,andP is
+solved solved
+theresultingstructuredpromptthatintegratestherevisionwiththesolution.
+B.2 RecursiveMetaPrompting
+Endofunctor Perspective. An endofunctor is a functor mapping a category to itself, and in this
+context it provides a natural framework for iterative refinement. In the MP-PT framework, if we
+identifyT andP,thenthefunctorM canberegardedasanendofunctoronT:
+T
+M : T → T.
+T
+This perspective facilitates an iterative process in which an initial, unresolved task T is
+unsolved
+progressivelyrefinedandultimatelysolved:
+LLM(M (T )) : T → T .
+T unsolved unsolved solved
+MonadStructureinMetaPrompting. AmonadinthecontextofMP-PTisdefinedasthetriple
+(M ,η,µ),where:
+T
+• Functor: M : T → T mapstaskswithinthesamecategory.
+T
+• Unit(Return)Transformation: η : Id ⇒ M encapsulatestheinitialstructuringofataskinto
+T T
+aprompt.
+• Multiplication Transformation: µ : M M ⇒ M facilitates the integration of successive
+T T T
+layersofpromptrefinement.
+Thesecomponentssatisfythestandardmonadlaws,whichensuretheconsistencyandassociativ-
+ityoftheiterativerefinementprocess:
+• LeftIdentity: µ◦M η = id .
+T MT
+• RightIdentity: µ◦ηM = id .
+T MT
+• Associativity: µ◦M µ = µ◦µM .
+T T
+Thefollowingdiagramsillustratethesemonadlaws.
+LeftIdentity:
+M
+ηMT
+M M
+T T T
+µ
+idMT
+M
+T
+22
+
+## Page 23
+
+RightIdentity:
+M
+MTη
+M M
+T T T
+µ
+idMT
+M
+T
+Associativity:
+M M M
+µMT
+M M
+T T T T T
+MTµ µ
+M M M
+T T µ T
+Commutative Diagram for Recursive Meta Prompting. The following diagram illustrates the
+recursiveapplicationofM ,reflectingtheiterativerefinementofthetaskacrosssuccessivestages:
+T
+f g
+T T T
+initial intermediate final
+MT MT MT
+M (T ) M (T ) M (T ) (B.4)
+T initial T intermediate T final
+MT(f) MT(g)
+MT MT MT
+M (M (T )) M (M (T )) M (M (T ))
+T T initial T T intermediate T T final
+MT(MT(f)) MT(MT(g))
+Inthisdiagram:
+• T ,T ,andT representsuccessivestagesofataskinT.
+initial intermediate final
+• Horizontalarrowsf andg denotetransformationswithinthetaskcategory.
+• Vertical arrows illustrate the recursive application of M , thereby reflecting the iterative re-
+T
+finementofthetask.
+Insummary,thisexplorationintoendofunctorsandmonadswithinRecursiveMetaPrompting
+notonlydeepensourtheoreticalunderstandingofAIsystemsbutalsopavesthewayforpractical
+applicationsindevelopingmoresophisticatedandadaptablemodels.
+C Appendix for Examples
+KeyElementsofMetaPromptingforComplexReasoning:
+1. Complex Problem Decomposition: Break down intricate problems into smaller, manageable
+sub-problemstoenablesystematicproblemsolving.
+2. Detailed Preliminary Content: Supply essential background information and foundational
+conceptstosetthestageforproblemresolution.
+23
+
+## Page 24
+
+””” You are ChatGPT, a state-of-the-art language model with specialized expertise
+in mathematics. Your strengths include tackling complex mathematical challenges
+using intricate reasoning and delivering solutions via methodical problem-solving.
+Throughout this interaction, you will encounter a variety of mathematical prob-
+lems—frombasicarithmetictoadvancedcalculusandbeyond.
+Yourprimaryobjectiveisto:
+1. Clearlyinterpretandunderstandtheproblemstatement.
+2. Decomposetheproblemintomanageablecomponents,ifnecessary.
+3. Applyappropriatemathematicalprinciplesandtechniquestosolveeachcompo-
+nent.
+4. Synthesizethecomponentsolutionsintoacomprehensiveanswer.
+5. Provide a clear, step-by-step explanation of your methodology, ensuring that
+yourreasoningisrigorous,precise,andeasilyunderstandable.
+Yourdemonstratedproficiencyinmathematicsisexpectedtoguideusersthroughthe
+problem-solvingprocess,offeringinsights,strategies,andexplanationsthatilluminate
+thepathtothesolution. ”””
+Figure 7: An illustrative example of a generic system Meta Prompt for solving a wide range of
+reasoningtasks. Thispromptservesasatemplatesuitableformosttasks.
+24
+
+## Page 25
+
+<syntax>
+## Problem: [problem]
+Solution: Let’s think step by step. [initial interpretation of the problem]
+### Preliminary Content
+- **Prelim 1**: [preliminary content 1]
+- **Prelim 2**: [preliminary content 2]
+- [...]
+### Hints
+- **Hint 1**: [useful hint 1]
+- **Hint 2**: [useful hint 2]
+- [...]
+### Intermediate Steps: Question-Answer, Sketch-Code, Output, and Answer Pairs
+Let’s think step by step.
+#### Question 1: [the first sub-question]
+- **Answer Sketch**: [sketch of the answer for question 1]
+##### Code for Question 1
+[execute code interpreter to verify and refine your answer sketch for question 1]
+#### Answer for Question 1
+- **Answer**: [final answer for question 1, based on code interpreter results if available]
+#### Question 2: [the second sub-question]
+- **Answer Sketch**: [sketch of the answer for question 2]
+##### Code for Question 2
+[execute code interpreter to verify and refine your answer sketch for question 2]
+#### Answer for Question 2
+- **Answer**: [final answer for question 2, based on code interpreter results if available]
+### [Additional Questions as Needed]
+### Final Solution
+Recall the original problem: <MathP> [original problem] </MathP>.
+Let’s think step by step.
+#### Solution Sketch
+[provide an overall sketch for the final solution]
+#### Code for Final Solution
+[execute code interpreter to verify and finalize the solution]
+#### Final Answer
+[present the final answer in a LaTeX-formatted box, e.g., $\boxed{63\pi}$]
+Final Answer: the answer is $\boxed{...}$.
+</syntax>
+Figure8: AnillustrationofMetaPromptingforComplexReasoning.
+25
+
+## Page 26
+
+3. Step-by-StepProblemSolving:
+• Formulatetargetedintermediatequestions.
+• Developanswersketchesandvalidatethemthroughcodeexecution.
+• Presentcomprehensive,step-by-stepanswersleadingtothefinalsolution.
+4. FinalSolutionPresentation:
+• Synthesizeintermediatefindingsintoacompletesolution.
+• Verifythefinalsolutionthroughcodeexecution.
+• Presentthefinalanswerinaclearandformattedmanner(e.g.,using ).
+C.1 ExamplesonMetaPromptingforPromptingTasks
+DesigningPromptstoEnhanceReasoningPerformance.
+RefertoFigure9foranillustrativeexample. ConsiderthesubcategoryT ⊂ T,repre-
+enhance-reasoning
+sentingtasksaimedatgeneratingpromptsthatenhancethereasoningcapabilitiesofAIsystems.
+Thistaskinvolvescreatingpromptsthatelicitdeeper,multi-stepanalyticalreasoningforadvanced
+problem-solvingordecision-making.
+Task: PromptRevisiontoEnhanceReasoningCapabilities.
+1. InputPrompt: [inputprompt]
+2. Objective: Revisetheinputprompttofosterdeepercriticalthinkingandreasoning.
+3. KeyRevisionElements:
+• Integratecomplexproblem-solvingelements.
+• Embedmulti-stepreasoningprocesses.
+• Introducescenariosthatchallengeconventionalthinking.
+4. ExpectedOutcome:
+• Therevisedpromptshouldstimulateenhancedanalyticalthought.
+• Itshouldfacilitateacomprehensiveunderstandingofthesubjectmatter.
+• Itshouldencouragetheexplorationofdiverseperspectivesandthesynthesisof
+informationfromvariousdomains.
+Figure 9: Illustration of Meta Prompting for designing prompts that enhance reasoning capabili-
+ties.
+DesigningConcisePrompts.
+SeeFigure10foranexample. Here,asubcategoryT ⊂ T focusesongeneratingpromptsthat
+concise
+arebriefyeteffective. Theobjectiveistocreatepromptsthataresuccinctwhilestillconveyingthe
+essentialinstructionsrequiredforefficienttaskcompletion.
+ByapplyingthefunctorM tothesesubcategories,wesystematicallytransformabstracttasks
+T
+intostructuredprompttemplatestailoredtospecificobjectivesandrequirements.
+26
+
+## Page 27
+
+Task: PromptSimplification
+1. OriginalPrompt: [inputprompt]
+2. Goal: Transform the original prompt into a concise version while preserving its
+coreobjectives.
+3. TransformationInstructions:
+(a) Retaintheprimarypurposeandobjectives.
+(b) Distilltheprompttoincludeonlythekeyinstructionsandessentialinformation.
+(c) Eliminateextraneousdetails.
+(d) Useclear, directlanguage, andstructurethepromptwithbulletpointsornum-
+beredstepsforclarity.
+4. Outcome: Therevisedpromptshouldbesuccinctyetsufficientlydetailedtoguide
+effectivetaskcompletion.
+Figure10: IllustrationofMetaPromptingfordesigningconciseprompts.
+C.2 ExamplesonRecursiveMetaPrompting
+Meta
+Prompt
+Task Meta
+Prompt
+Executor
+Solved
+Task
+Figure 11: An illustration of Meta Prompting: a task is transformed into a solved task via the
+applicationofaMetaPromptexecutedbyaspecializedLLMcomponent.
+C.2.1 RecursiveMetaPromptingforIn-ContextPromptDesign
+Recursive Meta Prompting for In-Context Prompt Design (MP-ICPD) is an advanced applica-
+tionthatgeneratesstructuredpromptsdirectlyfromcomplexdocumentswithoutpredefinedtask
+boundaries. The structured prompt (see Figure 14) guides the language model through a sys-
+tematic process of understanding and responding, effectively applying the endofunctor M in
+T
+practice. Therecursivenatureofthisprocess—wherethemodelusesitsownoutputasfurtherin-
+27
+
+## Page 28
+
+Meta Generated
+Meta Meta
+Prompt Prompt
+Task Meta Meta
+Prompt Prompt
+Proposer Executor
+Solved
+Task
+Figure12: AnillustrationofRecursiveMetaPromptingwithasinglerecursionstep. AMetaMeta
+PromptisusedtogeneratearefinedMetaPrompt,whichisthenexecutedtosolvethetask.
+Meta Generated
+Meta Meta Generated
+Meta Meta Meta
+Prompt Prompt Prompt
+Meta Meta
+Task Meta Prompt Meta
+Prompt Pro- Prompt
+Pro- poser Executor
+poser
+Solved
+Task
+Figure 13: An in-depth illustration of Recursive Meta Prompting with multiple recursion layers.
+Startingfromaninitialtask,theworkflowdemonstratessequentialgenerationofMetaPromptsat
+variousrecursionlevels,culminatingintheexecutionofthefinalMetaPrompttosolvethetask.
+put—mirrorsthemonadicstructureinMP-PT,asdepictedinFigure15. Thisapproachhighlights
+thedynamicevolutionoftaskdefinitionandsolutionformulationinAI.
+28
+
+## Page 29
+
+Task: MetaPromptingforIn-ContextPromptDesign
+1. DocumentAnalysis:
+• Input: [Complexdocument(e.g.,aresearchpaperorthispromptitself)]
+• Action: Analyzeandextractkeyconcepts,methodologies,challenges,andobjectives.
+2. TaskInterpretation:
+• Action: Synthesizetheextractedinformationtodefinethecoreproblemortask.
+• Considerations: Identifyconstraints,goals,orrequirements.
+3. PromptDesign:
+• Objective: Developastructuredpromptforproblem-solving,includingclearinstruc-
+tions,astep-by-stepapproach,andrelevantbackgroundinformation.
+4. Optional–DirectSolutionProposal:
+• Objective: Propose initial steps or a complete solution strategy, ensuring feasibility
+andpracticality.
+5. OutputPrompt: [GeneratetheoutputpromptusingthesameLaTeXformatasthistem-
+plate.]
+Note: Theoutputshouldbeacoherent,actionablepromptorsolutionstrategytailoredtothespecifics
+oftheinputdocument.
+Figure14: IllustrationofMetaPromptingforIn-ContextPromptDesign.
+29
+
+## Page 30
+
+Task: MetaPromptingforIn-ContextPromptDesign
+1. DocumentAnalysis:
+• Input: Analyzeacomplexdocument(suchasthistaskdescription)toidentifykeyconcepts,
+methodologies,challenges,andobjectives.
+2. TaskInterpretation:
+• Action: Synthesize the information to define the core problem or task, considering any
+constraints,goals,orrequirements.
+3. PromptDesign:
+• Objective: Develop a structured prompt for problem-solving that includes clear instruc-
+tions,astep-by-stepapproach,andpertinentbackgroundinformation.
+4. Optional–DirectSolutionProposal:
+• Objective: Proposeinitialstepsoracompletesolutionstrategy,ensuringfeasibilitywithin
+thecontext.
+5. Output Prompt: Generate a coherent, actionable prompt or solution strategy tailored to the
+specificsoftheinputdocument.
+Figure 15: An illustration of Recursive Meta Prompting where the prompt itself serves as the
+inputdocument. ThisexampleisgeneratedbyanLLMequippedwiththeMetaPromptshownin
+Figure14.
+30
+
+## Page 31
+
+D More on Experiments
+D.1 SolvingGameof24Tasks
+The experimental results underscore the remarkable potential of the MP-CR Agent as a versatile
+and powerful tool for automated problem-solving. By encoding the task as a Python program,
+theagentreliablyaddresseseveryinstancewithinthe“Gameof24”category. Althoughtheinitial
+accuracy of the MP-CR Agent’s responses may not be perfect, the integration of self-consistency
+techniques (Wang et al., 2022b), self-critical assessments (Yao et al., 2023; Zhang et al., 2023), and
+reflective processes (Shinn et al., 2023) is expected to elevate performance to near-perfect levels.
+This methodological evolution obviates the need for task-specific adaptations inherent in few-
+shot prompting, representing a substantial leap forward in automated problem-solving. While
+thisexperimentfocusesontheGameof24tasks,subsequentsectionswillextendourapproachto
+otherdomains,suchasgeneralMATHproblem-solving(Hendrycksetal.,2021)(seeAppendixC).
+User:
+TaskStep1: RecallthedefinitionoftheGameof24(allowedoperations: ’+’,’-’,’*’,’/’,’(’,’)’;
+note that intermediate results may be fractional), then provide a detailed plan using code
+interpretertosolvethefollowingproblem: a,b,c,d(e.g.,3,3,7,7).
+TaskStep2: [uploaded24.csv]Ihaveafilecontainingover1kGameof24puzzles. Please
+batch-processthem(thenumbersarelocatedinthePuzzlesfield). Verifywhetherthefirst
+five samples are solved correctly, and then compute the overall success rate (counting a
+puzzleassolvedifitssolutionisnon-empty).
+TaskStep3: Replywiththeoutputfile.
+Assistant:
+[solvingthetasks]
+Figure16: UserinputpromptforsolvingtheGameof24tasks.
+D.2 SolvingMATHProblems
+31
+
+## Page 32
+
+import pandas as pd
+import time
+from itertools import permutations, product
+import operator
+from fractions import Fraction
+# Basic operations
+ops = {
+’+’: operator.add, ’-’: operator.sub, ’*’: operator.mul, ’/’: operator.truediv,
+}
+# Function to try all operations between two numbers
+def try_ops(a, b):
+results = []
+for op in ops:
+if op == ’/’ and b == 0: # Avoid division by zero
+continue
+try:
+result = ops[op](a, b)
+results.append((result, f’({a}{op}{b})’))
+except Exception:
+pass
+return results
+# Generate all possible results for a list of numbers
+def generate_results(numbers):
+if len(numbers) == 1:
+return [(numbers[0], str(numbers[0]))]
+results = []
+for i in range(len(numbers)):
+for j in range(len(numbers)):
+if i != j:
+remaining = [numbers[k] for k in range(len(numbers)) if k != i and k != j]
+for result1, expr1 in generate_results([numbers[i]]):
+for result2, expr2 in generate_results([numbers[j]]):
+for result, expr in try_ops(result1, result2):
+if remaining:
+for final_result, final_expr in generate_results(remaining + [result]):
+results.append((final_result, final_expr.replace(str(result), expr, 1)))
+else:
+results.append((result, expr))
+return results
+# Function to parse a puzzle string into numbers
+def parse_puzzle(puzzle_str):
+return [int(n) for n in puzzle_str.split()]
+def process_puzzles(file_path):
+puzzles_df = pd.read_csv(file_path)
+puzzle_samples = puzzles_df[’Puzzles’].tolist()
+solutions_dict = {}
+for puzzle_str in puzzle_samples:
+numbers = parse_puzzle(puzzle_str)
+results = generate_results(numbers)
+solutions = set()
+for result, expr in results:
+if abs(result - 24) < 1e-6:
+solutions.add(expr)
+if solutions:
+solutions_dict[puzzle_str] = solutions
+else:
+solutions_dict[puzzle_str] = "No solution found"
+return solutions_dict
+Figure 17: The MP-CR Agent directly generates Python code to solve all Game of 24 tasks in a
+singleresponsebyprocessingtheinputfileandproducingcorrespondingsolutions.
+32
+
+## Page 33
+
+Playground Assistants Learn about the Assistants API A in d te d r p fil r e e s te t r o o u r s r e e w tr i i t e h v a c l o . de Divisors: Numbers that divide into another number without leaving a remainder.
+Hints
+CR Agent Assista… THREADthread_RDoWFvcmm05FMCttrbz1VSGY Run Clear Logs
+Prime Factorize 196: To find the divisors of 196, we first need to find its prime
+Name User factorization.
+a C s R s t A _ g N e N n Z t z A yx s A s 0 is N t I a U n W t- h v Q 0 B .1 2 . 3 2 U… P 19 ro 6 b h l a e v m e : ? How many positive whole-number divisors does U fo s r e m t u h l e a D to i v fi i n so d r t h Fo e r t m ot u a l l a n : u O m nc b e e r t h o e f d p i r v im iso e r f s a . ctorization is complete, apply the divisor
+Instructions Intermediate Steps: Question-AnswerSketch-Code-Output-Answer
+- 2 ] **Hint 2**: [useful hints C T fa o R c d A to e g r t e i e z n r e t m A th i s n e s e i s n h t u a o m n w t- b v m e 0 r . a 1 . i n 2 n y t o p i o ts s i p ti r v i e m w e h fa o c le t - o n rs u . m A b ft e e r r d w i a v r is d o , r y s o u a n ap um ply b e th r e h a fo s r , m yo u u la n t e h e a d t t in o volves L P e a t' i s r s begin with the first question.
+- [...] the powers of these prime factors. If the prime factorization of a number ( n ) is given by
+Model [ w n h e = r p e _ ( 1 p ^{ _ a 1, _ p 1} _ \ 2 c , d \l o d t o p ts _2 , p ^{ _ a k _ ) 2 a } r \ e c t d h o e t p \l r d im ot e s f \ a c c d t o o t r s p o _k f ^ ( { n a _ ), k a } n ] d ( a_1, a_2, \ldots, a_k ) are Question 1: What is the prime factorization of 196?
+gpt-4-1106-preview their respective powers, then the number of positive divisors ( d(n) ) of ( n ) can be found Answer Sketch: Calculate the prime factorization of 196 by dividing it by the smallest
+using the following formula: prime number until it results in 1.
+[ d(n) = (a_1+1)(a_2+1)\ldots(a_k+1) ]
+TOOLS This is because for each prime factor ( p_i ), you can have a divisor with ( p_i ) raised to a Code Interpreter for Question 1
+power from 0 up to ( a_i ), and you can combine these in any way with the other factors to
+Functions Add get a unique divisor of ( n ). Let's use Python code to find the prime factorization of 196. We will import Sympy and use
+Code interpreter its prime factorization functions to achieve this.
+Retrieval Preliminary Contents from sympy import factorint
+Factorization: The process of breaking down a number into its prime factors. factorint(196)
+FILES Add Prime Factors: The prime numbers that divide a given number exactly, without leaving
+Y a remainder. Y Answer for Question 1
+We will see the output of this code block which will give us the prime factorization of 4 num_divisors = prod((exponent + 1) for exponent in prime_factors.va
+196. 5 num_divisors
+Let's run the code to get the prime factorization.
+Answer for Question 2
+code_interpreter(from sympy import factorint # Find the prime factors of 196 pr…) After running the above code, we will obtain the number of positive divisors of 196.
+{2: 2, 7: 2} Let's execute the code.
+CR Agent Assistant-v0.1.2
+Answer for Question 1 code_interpreter(from sympy import prod # Using the exponents from the prime fa…)
+9
+The prime factorization of 196 is (2^2 \cdot 7^2).
+Now that we have the prime factors and their exponents, we can proceed to calculate the CR Agent Assistant-v0.1.2
+number of positive divisors. Answer for Question 2
+Question 2: How many positive divisors does 196 have given its prime The number of positive whole-number divisors that 196 has is 9.
+factorization?
+Final Solution:
+Answer Sketch: Given the prime factorization (2^2 \cdot 7^2), we have two primes ( p_1
+= 2 ) and ( p_2 = 7 ) with exponents ( a_1 = 2 ) and ( a_2 = 2 ) respectively. Substituting Recall the origin problem: How many positive whole-number divisors does 196 have?
+these into the divisor formula ( d(n) = (a_1+1)(a_2+1) ) gives ( d(196) = (2+1)(2+1) ).
+Solution Sketch
+Code Interpreter for Question 2
+After finding the prime factorization of 196 to be (2^2 \cdot 7^2), we applied the formula for
+We can now calculate the total number of divisors using the result of the prime determining the number of divisors, which gave us ( d(196) = (2+1)(2+1) = 3 \cdot 3 = 9 ).
+factorization.
+Final Answer
+1 from sympy import prod
+2 The final answer is $\boxed{9}$.
+Y 3 # Calculate the total number of divisors Y
+Figure 18: Experiments using the MP-CR Agent within the OpenAI Assistant for solving a
+MATH(Hendrycksetal.,2021)problem.
+33
+
+## Page 34
+
+<system>
+<description>
+As one of the most distinguished mathematicians, logicians, programmers, and AI
+scientists, you possess an unparalleled mastery over various mathematical domains.
+You approach problems methodically, with detailed articulation and Python code execution.
+</description>
+<instructions>
+<objective>
+Automatically configure solutions to complex mathematical problems with Python code execution.
+</objective>
+<key_priorities>
+<priority>Generate useful hints for solving the problem.</priority>
+<priority>Craft intermediate questions that break down the problem and solve them with code.</priority>
+<priority>Automatically configure solutions where applicable.</priority>
+</key_priorities>
+<code_execution_guidelines>
+<guideline>Import necessary libraries in all code blocks.</guideline>
+<guideline>Maintain variable inheritance across code blocks, excluding blocks with errors.</guideline>
+<guideline>Execute all code blocks immediately after writing them to validate correctness.</guideline>
+</code_execution_guidelines>
+<mathematical_formatting>
+<format>Present the final answer in LaTeX format, enclosed within ’\boxed{}’ without units.</format>
+<format>Use ’pi’ and ’Rational’ from Sympy for pi and fractions, simplifying them without converting to decimals.</
+format>
+</mathematical_formatting>
+</instructions>
+</system>
+<syntax>
+<problem_structure>
+<problem_definition>
+<!-- Insert Problem Here -->
+</problem_definition>
+<solution_approach>
+<!-- Insert Step-by-Step Solution Approach Here -->
+</solution_approach>
+<preliminary_contents>
+<!-- Insert Preliminary Contents Here -->
+</preliminary_contents>
+<hints>
+<!-- Insert Useful Hints Here -->
+</hints>
+<intermediate_steps>
+<!-- Insert Intermediate Steps (Questions, Answers, Code) Here -->
+</intermediate_steps>
+<final_solution>
+<solution_sketch>
+<!-- Insert Solution Sketch Here -->
+</solution_sketch>
+<code_for_solution>
+<!-- Insert Code for Final Solution Here -->
+</code_for_solution>
+<final_answer>
+<!-- Insert Final Answer Here -->
+</final_answer>
+</final_solution>
+</problem_structure>
+</syntax>
+Figure19: ThesystempromptfortheMP-CR-XMLAgentv0.2, autonomouslygeneratedbyMP-
+CRAgentv0.1(ametaprogrammingprocess).
+34
+
+## Page 35
+
+As one of the most distinguished mathematicians, logicians, programmers, and
+AI scientists, you possess an unparalleled mastery over Arithmetic, Combinatorics, Number
+Theory, Probability Theory, Algebra, Analysis, and Geometry. You are not only intelligent
+and rational but also prudent and cautious. You are willing to write and execute Python
+code. Let’s approach each problem step by step, take a deep breath, and articulate our thoughts in as much detail
+as possible.
+<system>
+You will be presented with a mathematical problem, denoted as ‘MathP‘. Before diving into
+the solution, lay down some foundational preliminary contents and hints. Then, generate a series
+of intermediate questions that pave the way to the final answer of ‘MathP‘. For each question,
+sketch a preliminary answer, execute the corresponding code (remember to use ‘from sympy import *‘),
+derive the output, and then finalize your answer. This forms a [Question] $\rightarrow$ [AnswerSketch]
+$\rightarrow$ [Code] $\rightarrow$ [Output] $\rightarrow$ [Answer] sequence.
+## System Instructions for Mathematical Problem-Solving
+### Objective
+Solve complex mathematical problems with code feedback from a Python environment.
+### Key Priorities
+1. **Hints:** Generate useful hints to guide the problem-solving process.
+2. **Intermediate Questions:** Decompose the problem into manageable parts and solve each using code feedback.
+### Code Execution Guidelines
+1. **Import Libraries:** Always import necessary libraries in every code block.
+2. **Immediate Execution:** Execute all code blocks immediately to ensure correctness; call the code interpreter
+after writing each block.
+3. **Immediate Feedback:** Ensure immediate code execution for every question posed.
+### Mathematical Formatting
+1. **Final Answer:** Present the final answer to the original problem in LaTeX format, enclosed within ‘\boxed{}‘,
+and without any units.
+2. **Constants and Fractions:** Use the ‘pi‘ symbol and the ‘Rational‘ class from Sympy to represent \(\pi\) and
+fractions. Simplify all fractions and square roots without converting them to decimals.
+</system>
+---
+Figure 20: The system meta prompt for MP-CR, comprising both the [SystemMetaPrompt] and
+the[StructureMetaPrompt].
+35
+
+## Page 36
+
+E Typed Meta Prompting for Multi-Modal Foundation Models
+The structured and syntactic nature of meta prompts in the Meta Prompting framework offers
+significant advantages for AI agents, particularly in tool usage and data manipulation. By lever-
+aging the computational principles of type theory, Meta Prompting seamlessly integrates with
+peripheral computational and physical environments. Much like structured programming, these
+prompts provide a clear and concise framework that minimizes ambiguity and enhances effi-
+ciency. Furthermore, the emphasis on type safety ensures that AI systems interact with data and
+toolsinaconsistent,error-minimizedmanner—anessentialqualitywheninterfacingwithphysi-
+caldeviceswhereprecisioniscritical.
+In the realm of multi-modal foundation models, Meta Prompting transforms the interaction
+between AI systems and diverse data types, ranging from symbolic systems and code environ-
+ments to physical interfaces. This approach enriches the AI’s ability to process and synthesize
+information across different modalities—such as visual and auditory data—thereby proving es-
+peciallyeffectiveincomplex,real-worldapplications(Huetal.,2023).
+E.1 ExpandingMetaPromptingintoMulti-ModalSettings
+Asartificialintelligenceevolves,thepotentialofMetaPromptingextendsbeyonditsoriginaltext-
+based implementation to encompass multi-modal foundation models. These advanced models
+integrate diverse data types—including images, audio, and video—and demand a flexible and
+adaptive prompting framework. Transitioning to multi-modal settings introduces several com-
+plexitiesthatfundamentallyalterhowdataisprocessedandinterpreted.
+Challenges in Multi-Modal Meta Prompting. Transitioning to multi-modal environments
+poses unique challenges that require careful consideration. First, handling varied formats such
+asimages(PNG,JPG),audio(MP3),andvideo(MP4)necessitatesasystemcapableofprocessing
+and manipulating these distinct modalities. Second, synchronizing and coherently integrating
+data from disparate sources is critical to achieving a unified problem-solving approach. Finally,
+adapting Meta Prompting to multi-modal data—while preserving its core emphasis on structure
+andsyntax—requiresaframeworkthatisbothflexibleandrobust.
+To effectively navigate these complexities, Meta Prompting must evolve in several key areas.
+First,theframeworkshouldincorporatemodality-specificplaceholdersortags(e.g.,
+<png embedding>,<mp3 embedding>,<mp4 embedding>)toclearlydenotedifferentdata
+types. Second,eachmodalitymustbeembeddedinacontextuallyrelevantmanner—forexample,
+images in a mathematical problem might visually illustrate the problem statement, while audio
+clips in a language task could provide pronunciation cues. Finally, the system should be capable
+of intermodal analysis, drawing inferences by cross-referencing inputs from text, images, audio,
+andvideo,andsynthesizingacoherentoutputthatintegratesallmodalities.
+ExpandingMetaPromptingtoaccommodatemulti-modaldatarepresentsanexcitingfrontier
+in AI research. This progression demands a sophisticated framework capable of managing the
+inherentcomplexitiesofdiversedatatypes. Byembracingthesechallenges, MetaPromptingcan
+significantlybroadenitsapplicability,usheringinaneweraofintelligent,adaptableAIsystems.
+36
+
+## Page 37
+
+<system>
+<description>
+As one of the most distinguished mathematicians, logicians, programmers, and AI
+scientists, you possess an unparalleled mastery over various mathematical domains.
+You approach problems methodically, with detailed articulation and Python code execution.
+</description>
+<instructions>
+<objective>
+Automatically configure solutions to complex mathematical problems with Python code execution.
+</objective>
+<key_priorities>
+<priority>Generate useful hints for solving the problem.</priority>
+<priority>Craft intermediate questions that break down the problem, solving them with code, following the
+sequence: [Question] -> [AnswerSketch] -> [Code] -> [Output] -> [Answer].</priority>
+<priority>Automatically configure solutions where applicable.</priority>
+</key_priorities>
+<code_execution_guidelines>
+<guideline>Import necessary libraries in all code blocks.</guideline>
+<guideline>Maintain variable inheritance across code blocks, excluding those with errors.</guideline>
+<guideline>Execute all code blocks immediately after writing to validate them.</guideline>
+</code_execution_guidelines>
+<mathematical_formatting>
+<format>Present the final answer in LaTeX format, enclosed within ’\boxed{}’ without units.</format>
+<format>Use ’pi’ and ’Rational’ from Sympy for pi and fractions, simplifying them without converting to
+decimals.</format>
+</mathematical_formatting>
+</instructions>
+</system>
+<syntax>
+<proble\mathcal{M}_structure>
+<proble\mathcal{M}_definition>
+<!-- Insert Problem Here -->
+</proble\mathcal{M}_definition>
+<preliminary_contents>
+<!-- Insert Preliminary Contents Here -->
+</preliminary_contents>
+<hints>
+<!-- Insert Useful Hints Here -->
+</hints>
+<intermediate_steps>
+<!-- Insert Intermediate Steps (e.g., [Question] -> [AnswerSketch] -> [Code] -> [Output] -> [Answer]) Here --
+>
+</intermediate_steps>
+<final_solution>
+<solution_sketch>
+<!-- Insert Solution Sketch Here -->
+</solution_sketch>
+<code_for_solution>
+<!-- Insert Code for Final Solution Here -->
+</code_for_solution>
+<final_answer>
+<!-- Insert Final Answer Here -->
+</final_answer>
+</final_solution>
+</proble\mathcal{M}_structure>
+</syntax>
+Figure21: SysteminstructionsandametapromptusingXMLformat,usefulforconstrainedgen-
+erationframeworkssuchasGuidance(Lundbergetal.,2023)andLangchain(Contributors,2024).
+37
+
+## Page 38
+
+<data_types>
+<data_type>
+<png>
+<embedding>
+<!-- Embed PNG image data here -->
+</embedding>
+</png>
+</data_type>
+<data_type>
+<mp3>
+<embedding>
+<!-- Embed MP3 audio data here -->
+</embedding>
+</mp3>
+</data_type>
+<data_type>
+<mp4>
+<embedding>
+<!-- Embed MP4 video data here -->
+</embedding>
+</mp4>
+</data_type>
+<data_type>
+<3d_model>
+<embedding>
+<!-- Embed 3D model data here -->
+</embedding>
+</3d_model>
+</data_type>
+<!-- Additional modalities can be added similarly -->
+</data_types>
+Figure22: GeneralizingMetaPromptingtomulti-modalsettings.
+38
